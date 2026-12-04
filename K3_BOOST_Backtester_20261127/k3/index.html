@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dongpa-build" content="WORK14-ORIGINAL-UI-SIX-FILTER-20261204">
+<title>동파법 통합 백테스터 · A / F / G / H / J / K3-2</title>
+<style>
+html,body{margin:0;min-height:100%;font:15px/1.6 system-ui,"Malgun Gothic",sans-serif;background:#f1f5f9;color:#17283f}
+main{max-width:620px;margin:10vh auto;padding:24px;background:#fff;border:1px solid #d6e2ee;border-radius:12px}
+.error{white-space:pre-wrap;color:#b91c1c}
+</style>
+</head>
+<body>
+<main id="loading"><strong>동파법 기존 백테스터를 여는 중입니다.</strong><p id="message">A·F·G·H·J·K3-2 비교 화면을 불러오고 있습니다.</p></main>
+<template id="sixOnlyPatch">
+<style id="dongpa-six-filter-style">
+#k3-pair,#boostK3Panel,#cmpStepStats,#cmpSleeveStats,#cmpInsuranceStats{display:none!important}
+#r15ComparePanel .dp-seven-grid > [hidden]{display:none!important}
+</style>
+<script id="dongpa-six-filter">
+(() => {
+"use strict";
+const ALLOWED=new Set(["A0","F","G","H","J","K3-2"]);
+const KEEP_CARDS=new Set(["cmpAFinal","cmpFFinal","cmpGFinal","cmpHFinal","cmpJFinal","cmpK3-2Final"]);
+const select=document.getElementById("r15VariantSelect");
+if(!select)throw Error("기존 전략 선택창 없음");
+function constrain(){
+  Array.from(select.options).forEach(o=>{if(!ALLOWED.has(o.value))o.remove()});
+  if(!ALLOWED.has(select.value))select.value="K3-2";
+  const grid=document.querySelector("#r15ComparePanel .dp-seven-grid");
+  if(grid)Array.from(grid.children).forEach(card=>{
+    const n=card.querySelector('[id^="cmp"][id$="Final"]');
+    card.hidden=!(n&&KEEP_CARDS.has(n.id));
+  });
+  const heading=document.querySelector("#r15ComparePanel h3");
+  if(heading)heading.textContent="🧪 A / F / G / H / J / K3-2 본계좌 직접 비교";
+  const replay=document.getElementById("legacyReplayDefaults");
+  if(replay)replay.textContent="기본값 복원";
+  const fgHeading=document.querySelector("#fgComparison h3");
+  if(fgHeading)fgHeading.textContent="F / G / H / J 체결 내역";
+}
+const originalLoad=loadSettings;
+loadSettings=function(...args){const result=originalLoad.apply(this,args);constrain();return result};
+const originalDefaults=applyR15Defaults;
+applyR15Defaults=function(...args){const result=originalDefaults.apply(this,args);constrain();return result};
+select.addEventListener("change",()=>{if(!ALLOWED.has(select.value))constrain()});
+constrain();
+window.DongpaSixOnly={allowed:Array.from(ALLOWED),verify:()=>({
+  options:Array.from(select.options).map(o=>o.value),
+  cards:Array.from(document.querySelector("#r15ComparePanel .dp-seven-grid").children)
+    .filter(x=>!x.hidden).map(x=>x.querySelector('[id^="cmp"][id$="Final"]')?.id)
+})};
+})();
+</script>
+</template>
+<script>
+(async()=>{
+'use strict';
+const MESSAGE=document.getElementById('message');
+const SRC='https://raw.githubusercontent.com/wonij4004/soxl-backtester/33cfd8d281a077f4324a55c1727f0d0cfd771e80/K3_BOOST_Backtester_20261127/k3/index.html';
+const KEY='XaLJfEDntRenH1hIQFferbxDetrmXoA6HDYH2TGA1Pc';
+const IV='PISHpb0aGVyf-sSn';
+const AAD='dongpa-aj-ref-order-v11-20261111-work';
+const base64=(s)=>{
+ const normalized=s.replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(normalized.padEnd(Math.ceil(normalized.length/4)*4,'='));
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+};
+try{
+ const rsp=await fetch(SRC,{cache:'force-cache'});
+ if(!rsp.ok)throw Error('기존 원본을 읽을 수 없습니다 (HTTP '+rsp.status+').');
+ const encrypted=await rsp.text();
+ const match=encrypted.match(/<textarea id="payload" hidden>([\s\S]*?)<\/textarea>/);
+ if(!match)throw Error('기존 원본의 데이터 형식이 변경됐습니다.');
+ const key=await crypto.subtle.importKey('raw',base64(KEY),{name:'AES-GCM'},false,['decrypt']);
+ const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64(IV),additionalData:new TextEncoder().encode(AAD)},key,base64(match[1].trim()));
+ let source=new TextDecoder().decode(decoded);
+ const expected='<script id="k3Boot">bootFull();<\/script>';
+ if(!source.includes(expected)||!source.includes('id="r15ComparePanel"')||!source.includes('id="r15VariantSelect"'))throw Error('기존 백테스터 원전 구성이 일치하지 않습니다.');
+ const patch=document.getElementById('sixOnlyPatch').innerHTML;
+ source=source.replace(expected,patch+'\n'+expected);
+ source=source.replace('<title>동파법 통합 백테스터 · K3 / K3-2</title>','<title>동파법 통합 백테스터 · A / F / G / H / J / K3-2</title>');
+ source=source.replace('<b>기존 K3 / K3-2</b> ·','<b>A / F / G / H / J / K3-2</b> ·');
+ source=source.replace('A~J 기존 버전 · K. BOOST 암흑기방어형 · 6A / F 전환 비교','A · F · G · H · J · K3-2 여섯 전략 비교');
+ document.open();document.write(source);document.close();
+}catch(e){
+ MESSAGE.className='error';MESSAGE.textContent='원본 화면을 불러오지 못했습니다.\n'+String(e.message||e);
+ console.error('DONGPA existing original 6 filter:',e);
+}
+})();
+</script>
+</body>
+</html>
